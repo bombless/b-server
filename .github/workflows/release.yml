@@ -1,0 +1,35 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  linux-x64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm install
+      - run: npm run build
+      - name: Assemble Linux x64 ELF runtime bundle
+        run: |
+          mkdir -p release/b-server-linux-x64
+          cp "$(command -v node)" release/b-server-linux-x64/b-server-linux-x64
+          cp -r dist node_modules package.json release/b-server-linux-x64/
+          cat > release/b-server-linux-x64/start.sh <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "$0")" && pwd)"
+          exec "$DIR/b-server-linux-x64" "$DIR/dist/index.js"
+          EOF
+          chmod +x release/b-server-linux-x64/start.sh
+          chmod +x release/b-server-linux-x64/b-server-linux-x64
+          tar -C release -czf release/b-server-linux-x64.tar.gz b-server-linux-x64
+          cp release/b-server-linux-x64/b-server-linux-x64 release/b-server-linux-x64.elf
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/b-server-linux-x64.tar.gz
+            release/b-server-linux-x64.elf
